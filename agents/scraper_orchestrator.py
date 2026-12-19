@@ -31,23 +31,37 @@ CACHE_MIN_COUNT   = 10   # if fewer than this, treat cache as empty
 
 
 # ── Per-site live scrape (cold cache path) ────────────────────────────────────
+ALL_LIVE_SCRAPERS = ("nobroker", "magicbricks", "squareyards", "99acres", "housing")
+
+
+def _enabled_scrapers() -> set[str]:
+    """LIVE_SCRAPERS=nobroker (comma-separated) limits the live scrape; default: all."""
+    raw = os.environ.get("LIVE_SCRAPERS", "").strip()
+    if not raw:
+        return set(ALL_LIVE_SCRAPERS)
+    return {s.strip().lower() for s in raw.split(",") if s.strip()}
+
+
 def _live_scrape(prefs: dict) -> list[dict]:
     """
     Run all per-site scrapers for on-demand cold-cache path.
     Uses direct APIs / curl_cffi (no browser) for speed.
     Housing.com gets Camoufox if binary available.
     """
-    from agents.scrapers.nobroker_api    import NoBrokerApiScraper
-    from agents.scrapers.magicbricks     import MagicBricksScraper
-    from agents.scrapers.squareyards     import SquareYardsScraper
-    from agents.scrapers.ninetynineacres import NinetyNineAcresScraper
-
-    scrapers = [
-        NoBrokerApiScraper(),        # direct JSON API — no bot detection
-        MagicBricksScraper(),        # SSR + Sec-Fetch headers
-        SquareYardsScraper(),        # curl_cffi Chrome impersonation
-        NinetyNineAcresScraper(),    # curl_cffi + city-wide supplement
-    ]
+    enabled = _enabled_scrapers()
+    scrapers = []
+    if "nobroker" in enabled:
+        from agents.scrapers.nobroker_api import NoBrokerApiScraper
+        scrapers.append(NoBrokerApiScraper())        # direct JSON API — no bot detection
+    if "magicbricks" in enabled:
+        from agents.scrapers.magicbricks import MagicBricksScraper
+        scrapers.append(MagicBricksScraper())        # SSR + Sec-Fetch headers
+    if "squareyards" in enabled:
+        from agents.scrapers.squareyards import SquareYardsScraper
+        scrapers.append(SquareYardsScraper())        # curl_cffi Chrome impersonation
+    if "99acres" in enabled:
+        from agents.scrapers.ninetynineacres import NinetyNineAcresScraper
+        scrapers.append(NinetyNineAcresScraper())    # curl_cffi + city-wide supplement
 
     all_listings: list[dict] = []
     for scraper in scrapers:
@@ -60,7 +74,7 @@ def _live_scrape(prefs: dict) -> list[dict]:
             print(f"  [orchestrator] {name} error: {e}")
 
     # Housing.com via Camoufox — correct canonical URL via typeAhead API
-    areas = prefs.get("areas", [])
+    areas = prefs.get("areas", []) if "housing" in enabled else []
     for area in areas[:2]:  # cap at 2 areas to limit browser time
         try:
             from agents.scrapers.camoufox_scraper import _scrape_url, _resolve_housing_url

@@ -182,9 +182,12 @@ def _parse_item(item: dict, area_name: str) -> dict:
         image_urls.append(item["thumbnailImage"])
     listing["images"] = list(dict.fromkeys(image_urls))
 
-    # Extra fields
-    listing["latitude"] = item.get("latitude")
-    listing["longitude"] = item.get("longitude")
+    # Coordinates (the DB and metro agent read lat/lng)
+    for key, src in (("lat", "latitude"), ("lng", "longitude")):
+        try:
+            listing[key] = float(item[src]) if item.get(src) is not None else None
+        except (TypeError, ValueError):
+            listing[key] = None
 
     return listing
 
