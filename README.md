@@ -1,4 +1,4 @@
-# Bon Homie — Flat Hunter for Pune
+# Bon Homie: Flat Hunter for Pune
 
 Tell it where you want to live and what you can pay. It searches rental sites live, drops listings without enough photos, matches them to your preferences, finds the nearest Pune Metro station for each flat, and ranks the results.
 
