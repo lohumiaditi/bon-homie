@@ -102,13 +102,18 @@ def run_pipeline(session_id: str, prefs: dict):
 
         # 3. Save raw listings to DB, then re-fetch with Supabase UUIDs.
         #    Scraped listings have no `id` field — image_filter and ranking need the UUID.
+        #    Only rows refreshed within the cache window: older rows may be long gone.
         from agents.scrapers.base import save_listings
+        from agents.scraper_orchestrator import CACHE_MAX_AGE_H
+        from datetime import datetime, timedelta, timezone
         save_listings(raw_listings)
+        fresh_since = (datetime.now(timezone.utc) - timedelta(hours=CACHE_MAX_AGE_H)).isoformat()
         try:
             _res = client.table("listings").select("*") \
                 .eq("city", "Pune") \
                 .gte("price", prefs["budget_min"]) \
                 .lte("price", prefs["budget_max"]) \
+                .gte("last_scraped_at", fresh_since) \
                 .execute()
             if _res.data:
                 raw_listings = _res.data   # now every dict has `id` (Supabase UUID)
